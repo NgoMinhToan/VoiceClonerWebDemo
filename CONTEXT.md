@@ -24,6 +24,8 @@ A static, dependency-free HTML/CSS/JavaScript client used to exercise both layer
 - API keys are read from the DOM on demand and are never persisted.
 - The JWT access token is stored in `localStorage` under `vc_user_access_token`.
 - All catalog counts, voice names, and sample text come from server payloads; no hardcoded catalog or vendor strings.
+- Server-provided strings (voice names, descriptions, accents, error details) are user-controlled: they pass through `escapeHtml` before any `innerHTML`, and ids embedded in inline handlers go through `jsArg`. Toast messages are escaped too.
+- Gateway mode never sends `ref_npz_base64` (the gateway rejects it); clones are referenced by `voice_id`. The gateway renders neutral audio, so speed is applied by the `<audio>` player via `playbackRate`; pitch is not applied in Gateway mode.
 
 ## 4. Endpoints by Mode
 

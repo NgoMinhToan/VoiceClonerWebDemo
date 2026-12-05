@@ -26,7 +26,7 @@ Voice lists, counts, and sample text are always read from the server response. N
 
 ## Features
 
-- **TTS Studio** — text input, speed (0.5×–2.0×), pitch (−12…+12), emotion, denoise, smart pause, 48 kHz WAV playback.
+- **TTS Studio** — text input, speed (0.5×–2.0×), pitch (−12…+12), emotion, denoise, smart pause, 48 kHz WAV playback. In Gateway mode the server renders neutral audio and the player applies speed (`playbackRate`, pitch preserved); the pitch slider has no effect there because browsers cannot shift pitch independently.
 - **Library** — dynamic preset catalog, cloned voices, sample preview, delete.
 - **Clone Studio** — record 5–15 s, extract embedding, preview immediately, or save to the account in Gateway mode.
 - **Quota bar** — daily characters and clone slots in Gateway mode.
