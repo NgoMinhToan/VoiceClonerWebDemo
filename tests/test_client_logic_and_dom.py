@@ -77,3 +77,19 @@ def test_js_client_logic_handlers():
     assert "function saveCloneToAccount(" in content
     assert "function extractRecordedEmbedding(" in content
     assert "function deleteCustomVoice(" in content
+
+
+def test_server_strings_are_escaped_before_innerhtml():
+    js = get_project_file("assets/app.js").read_text(encoding="utf-8")
+    assert "function escapeHtml(" in js
+    assert "function jsArg(" in js
+    # Voice fields come from other users' clones and must never be raw HTML.
+    for raw in ("${v.name}", "${v.description", "${v.accent", "${v.spec", "('${v.id"):
+        assert raw not in js, raw
+    assert "<span>${escapeHtml(message)}</span>" in js
+
+
+def test_gateway_mode_applies_speed_in_player():
+    js = get_project_file("assets/app.js").read_text(encoding="utf-8")
+    assert "playGeneratedAudio(audioUrl, targetMode === 'app' ? speed : 1.0)" in js
+    assert "player.playbackRate = playbackRate" in js

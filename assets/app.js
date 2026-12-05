@@ -161,13 +161,29 @@ function setTargetMode(mode) {
   checkConnection();
 }
 
+// Server data (voice names, descriptions, error details) is user-controlled:
+// escape it before it reaches innerHTML.
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// A JS string literal safe to embed in an inline event-handler attribute.
+function jsArg(value) {
+  return escapeHtml(JSON.stringify(String(value ?? '')));
+}
+
 function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');
   if (!container) return;
   const toast = document.createElement('div');
   const bg = type === 'success' ? 'bg-emerald-600' : (type === 'error' ? 'bg-rose-600' : 'bg-indigo-600');
   toast.className = `${bg} text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-semibold flex items-center space-x-2 transition-all duration-300 transform translate-y-2 opacity-0`;
-  toast.innerHTML = `<i class="fa-solid fa-${type === 'success' ? 'check' : (type === 'error' ? 'circle-exclamation' : 'circle-info')}"></i><span>${message}</span>`;
+  toast.innerHTML = `<i class="fa-solid fa-${type === 'success' ? 'check' : (type === 'error' ? 'circle-exclamation' : 'circle-info')}"></i><span>${escapeHtml(message)}</span>`;
   container.appendChild(toast);
   setTimeout(() => toast.classList.remove('translate-y-2', 'opacity-0'), 10);
   setTimeout(() => {
@@ -523,7 +539,7 @@ function populateVoiceSelect() {
     optionsHtml += availableVoices.map((v, idx) => {
       const prefix = !v.is_builtin ? '⭐ [Clone] ' : '';
       const selected = idx === 0 && !currentClonedNpzBase64 ? 'selected' : '';
-      return `<option value="${v.id || v.name}" ${selected}>${prefix}${v.name} (${v.accent || v.gender || 'Chuẩn'})</option>`;
+      return `<option value="${escapeHtml(v.id || v.name)}" ${selected}>${prefix}${escapeHtml(v.name)} (${escapeHtml(v.accent || v.gender || 'Chuẩn')})</option>`;
     }).join('');
   }
 
@@ -588,7 +604,10 @@ async function synthesizeSpeech() {
 
     const audioBlob = await res.blob();
     const audioUrl = URL.createObjectURL(audioBlob);
-    playGeneratedAudio(audioUrl);
+    // The gateway renders neutral audio (speed/pitch are player-side, so one
+    // cached recording serves every setting); apply speed here. The worker
+    // endpoint applies speed itself.
+    playGeneratedAudio(audioUrl, targetMode === 'app' ? speed : 1.0);
     showToast('Tổng hợp âm thanh thành công!', 'success');
     if (targetMode === 'app' && currentUser) {
       fetchUserProfile();
@@ -601,11 +620,15 @@ async function synthesizeSpeech() {
   }
 }
 
-function playGeneratedAudio(url) {
+function playGeneratedAudio(url, playbackRate = 1.0) {
   const player = document.getElementById('audioPlayer');
   const downloadLink = document.getElementById('btnDownloadAudio');
   if (player) {
     player.src = url;
+    player.preservesPitch = true;
+    // Assigning src resets playbackRate to defaultPlaybackRate, so set both.
+    player.defaultPlaybackRate = playbackRate;
+    player.playbackRate = playbackRate;
     player.play();
   }
   if (downloadLink) {
@@ -695,26 +718,26 @@ function renderLibrary() {
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-3">
             <div class="w-10 h-10 rounded-xl ${isCustom ? 'bg-amber-600/20 text-amber-400' : 'bg-indigo-600/20 text-indigo-400'} flex items-center justify-center font-bold text-sm">
-              ${v.name[0]}
+              ${escapeHtml((v.name || '?')[0])}
             </div>
             <div>
               <h4 class="font-bold text-sm text-white flex items-center gap-1.5">
-                <span>${v.name}</span>
+                <span>${escapeHtml(v.name)}</span>
                 ${isCustom ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Clone</span>' : ''}
               </h4>
-              <span class="text-[11px] text-slate-400">${v.accent || v.gender || 'Chuẩn 48kHz'}</span>
+              <span class="text-[11px] text-slate-400">${escapeHtml(v.accent || v.gender || 'Chuẩn 48kHz')}</span>
             </div>
           </div>
           ${isCustom && targetMode === 'app' ? `
-            <button onclick="deleteCustomVoice('${v.id}')" class="text-slate-500 hover:text-rose-400 text-xs px-2 py-1" title="Xóa giọng clone">
+            <button onclick="deleteCustomVoice(${jsArg(v.id)})" class="text-slate-500 hover:text-rose-400 text-xs px-2 py-1" title="Xóa giọng clone">
               <i class="fa-solid fa-trash-can"></i>
             </button>
           ` : ''}
         </div>
-        <p class="text-xs text-slate-400 italic">"${v.description || v.sample_text || 'Giọng đọc AI tiêu chuẩn'}"</p>
+        <p class="text-xs text-slate-400 italic">"${escapeHtml(v.description || v.sample_text || 'Giọng đọc AI tiêu chuẩn')}"</p>
         <div class="flex items-center justify-between pt-2 border-t border-slate-800">
-          <span class="text-[10px] text-indigo-300 font-semibold px-2 py-0.5 rounded bg-indigo-500/10">${v.spec || '48kHz HQ'}</span>
-          <button onclick="previewVoice('${v.id || v.name}')" class="px-3 py-1 text-xs font-semibold rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 transition flex items-center space-x-1">
+          <span class="text-[10px] text-indigo-300 font-semibold px-2 py-0.5 rounded bg-indigo-500/10">${escapeHtml(v.spec || '48kHz HQ')}</span>
+          <button onclick="previewVoice(${jsArg(v.id || v.name)})" class="px-3 py-1 text-xs font-semibold rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 transition flex items-center space-x-1">
             <i class="fa-solid fa-play text-[10px]"></i>
             <span>Nghe thử 3s</span>
           </button>
